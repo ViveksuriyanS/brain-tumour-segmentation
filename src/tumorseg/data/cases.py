@@ -9,9 +9,10 @@ from pathlib import Path
 def find_cases(data_dir, cfg):
     data_dir, cases = Path(data_dir), {}
     if cfg["layout"] == "brats":
-        for seg in sorted(data_dir.rglob("*_seg.nii.gz")):
-            cid = seg.name[: -len("_seg.nii.gz")]
-            imgs = [seg.with_name(f"{cid}_{c}.nii.gz") for c in cfg["channels"]]
+        sep = cfg["separator"]
+        for seg in sorted(data_dir.rglob(f"*{sep}seg.nii.gz")):
+            cid = seg.name[: -len(f"{sep}seg.nii.gz")]
+            imgs = [seg.with_name(f"{cid}{sep}{c}.nii.gz") for c in cfg["channels"]]
             absent = [p.name for p in imgs if not p.exists()]
             if absent:
                 print(f"  skipping {cid}: missing {absent}")

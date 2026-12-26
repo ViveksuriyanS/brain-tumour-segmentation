@@ -7,6 +7,8 @@ import nibabel as nib
 import numpy as np
 from scipy import ndimage as ndi
 
+NEW_NAMES = dict(t1="t1n", t1ce="t1c", t2="t2w", flair="t2f")
+
 
 def _ball(shape, centre, radius, rng, rough=0.25):
     g = np.stack(np.meshgrid(*[np.arange(s) for s in shape], indexing="ij")).astype(np.float32)
@@ -15,10 +17,11 @@ def _ball(shape, centre, radius, rng, rough=0.25):
     return d + rough * bumps / bumps.std() * 0.3
 
 
-def make_brats(out, n=24, size=64, seed=0):
+def make_brats(out, n=24, size=64, seed=0, new_names=False):
+    """BraTS-style MRI. new_names=True copies the file names and labels used from 2023."""
     rng = np.random.default_rng(seed)
     for k in range(n):
-        shape, cid = (size, size, size - 8), f"BraTS2021_{k:05d}"
+        shape, cid = (size, size, size - 8), (f"BraTS-SSA-{k:05d}-000" if new_names else f"BraTS2021_{k:05d}")
         brain = _ball(shape, np.array(shape) / 2, np.array(shape) * 0.42, rng, 0.05) < 1
         c = np.array(shape) / 2 + rng.uniform(-0.17, 0.17, 3) * shape
         d = _ball(shape, c, np.full(3, rng.uniform(0.1, 0.19) * size), rng)
@@ -40,8 +43,11 @@ def make_brats(out, n=24, size=64, seed=0):
             tex = ndi.gaussian_filter(rng.standard_normal(shape), 5)
             v = ndi.gaussian_filter(v, 0.8) + 0.12 * tex / tex.std() + rng.normal(0, 0.12, shape)
             v = np.where(brain, np.maximum(v, 0.05) * rng.uniform(300, 900), 0)
-            nib.save(nib.Nifti1Image(v.astype(np.int16), affine), d_out / f"{cid}_{name}.nii.gz")
-        nib.save(nib.Nifti1Image(seg, affine), d_out / f"{cid}_seg.nii.gz")
+            part = f"-{NEW_NAMES[name]}" if new_names else f"_{name}"
+            nib.save(nib.Nifti1Image(v.astype(np.int16), affine), d_out / f"{cid}{part}.nii.gz")
+        if new_names:
+            seg[seg == 4] = 3
+        nib.save(nib.Nifti1Image(seg, affine), d_out / f"{cid}{'-' if new_names else '_'}seg.nii.gz")
 
 
 def make_ct(out, n=20, seed=1):

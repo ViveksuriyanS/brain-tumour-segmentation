@@ -1,0 +1,17 @@
+# BraTS 2023 onwards, before treatment: BraTS-Africa, meningioma and metastases.
+# The 2023 adult glioma set holds the same patients as BraTS 2021, so do not count it as new data.
+name: BraTS2023
+layout: brats
+separator: "-"
+channels: [t1n, t1c, t2w, t2f]
+regions:
+  WT: [1, 2, 3]
+  TC: [1, 3]
+  ET: [3]
+write_order: [[WT, 2], [TC, 1], [ET, 3]]
+label_names: {2: Swelling (oedema), 1: Dead or non-enhancing core, 3: Enhancing tumour}
+group_regex: (BraTS-\w+-\d+)-\d+     # keeps repeat scans of a patient in one split
+normalise: zscore
+patch: [128, 128, 128]
+batch: 2
+iterations: 25000

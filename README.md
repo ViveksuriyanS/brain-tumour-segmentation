@@ -106,6 +106,26 @@ This works for 3D CT or MRI with expert outlines in
 [Medical Segmentation Decathlon](http://medicaldecathlon.com/) format. Each cancer needs its own training run.
 Details: [docs/new_dataset.md](docs/new_dataset.md).
 
+## Other BraTS years
+
+Scores for each dataset are kept in separate tables in [docs/results.md](docs/results.md).
+
+| Dataset | Config | Notes |
+|---|---|---|
+| BraTS 2021 | `brats2021.yaml` | Adult glioma. The BraTS 2023 adult glioma set has the same patients |
+| BraTS 2023: Africa, meningioma, metastases | `brats2023.yaml` | Use one dataset per run |
+| BraTS 2024: adult glioma after treatment | `brats2024_post_treatment.yaml` | Adds a surgical cavity label |
+
+Test a trained model on another dataset without retraining it, then build the tables:
+
+```bash
+tumorseg external --config configs/brats2023.yaml --data data/brats_africa --ckpt runs/brats/best.pt --out runs/africa
+tumorseg report --out docs/results.md \
+    --result "BraTS 2021=runs/brats/test/summary.csv" --result "BraTS-Africa=runs/africa/summary.csv"
+```
+
+Check that no patient appears in both the training data and the outside test, because later BraTS sets reuse earlier scans.
+
 ## Project structure
 
 ```text

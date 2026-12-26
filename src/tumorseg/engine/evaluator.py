@@ -6,29 +6,56 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from ..data.cases import find_cases
 from ..data.io import load_label
 from ..metrics import bootstrap_ci, region_metrics
 from ..visualisation import comparison_figure
-from .inference import load_model, predict_case
+from .inference import load_model, merge, predict_case
 
 
 def evaluate(work, ckpt, out, tta=True, limit=None, figures=6):
-    work, out = Path(work), Path(out)
-    out.mkdir(parents=True, exist_ok=True)
-    model, cfg, stats, dev = load_model(ckpt)
+    """Score the test patients that were set aside before training."""
+    work = Path(work)
     ids = json.loads((work / "splits.json").read_text())["test"][:limit]
     cases = {c["id"]: c for c in json.loads((work / "cases.json").read_text())}
+    return _score([cases[i] for i in ids], ckpt, out, None, tta, figures, "Held-out test set")
+
+
+def evaluate_external(data_dir, data_cfg, ckpt, out, tta=True, limit=None, figures=6):
+    """Score a trained model on a different dataset, without retraining it.
+
+    The dataset may number its labels differently, as long as its regions have the same names.
+    """
+    cases = find_cases(data_dir, data_cfg)[:limit]
+    return _score(cases, ckpt, out, data_cfg, tta, figures, "External test set")
+
+
+def _score(cases, ckpt, out, data_cfg, tta, figures, title):
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    model, cfg, stats, dev = load_model(ckpt)
+    if data_cfg:
+        missing = set(cfg["regions"]) - set(data_cfg["regions"])
+        if missing or len(cfg["channels"]) != len(data_cfg["channels"]):
+            raise ValueError(f"The dataset does not match the model (missing regions: {sorted(missing)})")
+        known = {0} | {v for vals in data_cfg["regions"].values() for v in vals}
     rows = []
-    for k, cid in enumerate(ids):
-        pred, img, spacing, _ = predict_case(model, cfg, stats, dev, cases[cid]["images"], tta)
-        true = load_label(cases[cid]["label"])
+    for k, case in enumerate(cases):
+        cid = case["id"]
+        pred, img, spacing, _ = predict_case(model, cfg, stats, dev, case["images"], tta)
+        true = load_label(case["label"])
+        if data_cfg:
+            extra = set(np.unique(true).tolist()) - known
+            if extra:
+                raise ValueError(f"{cid}: label values {extra} are not in the config's regions")
+            true = merge(np.stack([np.isin(true, data_cfg["regions"][r]) for r in cfg["regions"]]), cfg)
         for r, vals in cfg["regions"].items():
             rows.append(
                 dict(case=cid, region=r, **region_metrics(np.isin(pred, vals), np.isin(true, vals), spacing))
             )
         if k < figures:
             comparison_figure(img[-1], true, pred, cfg, f"{cid}: scan", out / f"{cid}.png")
-        print(f"  tested {k + 1}/{len(ids)}", flush=True)
+        print(f"  tested {k + 1}/{len(cases)}", flush=True)
     df = pd.DataFrame(rows)
     df.to_csv(out / "per_case.csv", index=False)
     summary = df.groupby("region", sort=False).mean(numeric_only=True)
@@ -36,6 +63,7 @@ def evaluate(work, ckpt, out, tta=True, limit=None, figures=6):
     summary.insert(1, "dice_ci_low", [ci[r][0] for r in summary.index])
     summary.insert(2, "dice_ci_high", [ci[r][1] for r in summary.index])
     summary.insert(3, "dice_worst_case", df.groupby("region", sort=False)["dice"].min())
+    summary.insert(0, "cases", len(cases))
     summary.to_csv(out / "summary.csv")
-    print(f"\nHeld-out test set, {len(ids)} cases\n" + summary.round(3).T.to_string())
+    print(f"\n{title}, {len(cases)} cases\n" + summary.round(3).T.to_string())
     return summary

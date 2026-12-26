@@ -33,6 +33,21 @@ def main():
     cmd("prepare", "split and preprocess", cfg, data, work)
     cmd("train", "train or resume", cfg, work, out, hours)
     cmd("evaluate", "score the held-out test set", work, ckpt, out, ("--limit", dict(type=int)))
+    cmd(
+        "external",
+        "score a trained model on another dataset, without retraining",
+        cfg,
+        data,
+        ckpt,
+        out,
+        ("--limit", dict(type=int)),
+    )
+    cmd(
+        "report",
+        "write one results table per dataset",
+        out,
+        ("--result", dict(action="append", required=True, metavar="NAME=summary.csv")),
+    )
     cmd("predict", "segment one patient", ckpt, out, ("--images", dict(nargs="+", required=True)))
     cmd("run", "prepare + train + evaluate", cfg, data, work, out, hours)
     cmd("app", "open the local web app", ckpt)
@@ -58,6 +73,14 @@ def main():
         from .app import build_app
 
         build_app(a.ckpt).launch()
+    elif a.cmd == "external":
+        from .engine.evaluator import evaluate_external
+
+        evaluate_external(a.data, load_config(a.config), a.ckpt, a.out, limit=a.limit)
+    elif a.cmd == "report":
+        from .report import write_report
+
+        write_report(dict(r.split("=", 1) for r in a.result), a.out)
     elif a.cmd == "evaluate":
         from .engine.evaluator import evaluate
 

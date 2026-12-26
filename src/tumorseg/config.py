@@ -10,6 +10,7 @@ import yaml
 DEFAULTS = dict(
     layout="brats",  # brats: one folder per case | msd: dataset.json + imagesTr/labelsTr
     channels=["t1", "t1ce", "t2", "flair"],
+    separator="_",  # between case name and scan type: "_" up to 2021, "-" from 2023
     regions={},  # name -> list of label values that make up the region
     label_names={},  # label value -> name shown in picture legends
     write_order=[],  # [[region, label], ...] later entries overwrite earlier ones

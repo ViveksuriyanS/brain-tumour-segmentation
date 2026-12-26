@@ -1,0 +1,17 @@
+# BraTS 2024 adult glioma after treatment. Adds the cavity left by surgery (RC).
+name: BraTS2024-post-treatment
+layout: brats
+separator: "-"
+channels: [t1n, t1c, t2w, t2f]
+regions:
+  WT: [1, 2, 3]
+  TC: [1, 3]
+  ET: [3]
+  RC: [4]
+write_order: [[WT, 2], [TC, 1], [ET, 3], [RC, 4]]
+label_names: {2: Swelling and treatment change, 1: Dead or non-enhancing core, 3: Enhancing tumour, 4: Surgical cavity}
+group_regex: (BraTS-\w+-\d+)-\d+     # many patients here have several scans
+normalise: zscore
+patch: [128, 128, 128]
+batch: 2
+iterations: 25000
