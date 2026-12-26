@@ -43,10 +43,22 @@ Dice measures overlap with the expert outline (0 = none, 1 = perfect).
 
 | Model | Data | WT | TC | ET |
 |---|---|---|---|---|
-| This repository | BraTS 2021, held-out 10% | *pending* | *pending* | *pending* |
+| This repository | 25 held-out patients, from a 250-patient subset | **0.918** | **0.914** | **0.872** |
 | [BraTS 2021 winner](https://arxiv.org/abs/2112.04653) | BraTS 2021, challenge test set | 0.932 | 0.888 | 0.884 |
 
-The two rows use different test patients, so they are a guide, not a like-for-like comparison.
+**These rows are not a like-for-like comparison.** The winner was scored on the official hidden test set, while this
+model was scored on 25 patients from the public training data. Small differences between the rows mean little.
+
+| This repository, in detail | WT | TC | ET |
+|---|---|---|---|
+| Dice (95% confidence interval) | 0.918 (0.887–0.944) | 0.914 (0.851–0.963) | 0.872 (0.812–0.920) |
+| Worst patient, Dice | 0.693 | 0.381 | 0.342 |
+| HD95, mm (lower is better) | 7.8 | 4.1 | 3.8 |
+| Sensitivity | 0.916 | 0.922 | 0.896 |
+| Precision | 0.927 | 0.922 | 0.866 |
+
+Averages are good, but some patients are segmented poorly, as the worst-case row shows. The model was trained on 200
+patients for 25,000 steps, with 25 more used to choose the best checkpoint. The run took 6 h 26 min on a Kaggle T4 GPU.
 
 **Why not report accuracy?** Tumour fills a tiny part of a scan, so a model that finds *nothing* can still score
 about 99% voxel accuracy. The evaluation prints that baseline alongside the real scores.
