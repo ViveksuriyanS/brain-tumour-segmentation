@@ -1,6 +1,6 @@
 # Brain Tumour Segmentation (BraTS 2021)
 
-[![CI](https://github.com/YOUR-USERNAME/brain-tumour-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/brain-tumour-segmentation/actions/workflows/ci.yml)
+[![CI](https://github.com/ViveksuriyanS/brain-tumour-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/ViveksuriyanS/brain-tumour-segmentation/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
@@ -54,7 +54,7 @@ about 99% voxel accuracy. The evaluation prints that baseline alongside the real
 ## Getting started
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/brain-tumour-segmentation.git
+git clone https://github.com/ViveksuriyanS/brain-tumour-segmentation.git
 cd brain-tumour-segmentation
 pip install -e ".[app,dev]"
 ```

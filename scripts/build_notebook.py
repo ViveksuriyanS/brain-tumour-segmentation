@@ -27,7 +27,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = "https://github.com/YOUR-USERNAME/brain-tumour-segmentation"
+REPO = "https://github.com/ViveksuriyanS/brain-tumour-segmentation"
 DEMO = False  # True = synthetic scans, to check everything in a few minutes without a GPU
 LIMIT = 250  # number of patients; None = all 1,251
 ITERATIONS = 25000  # lower it for a first look, e.g. 3000
