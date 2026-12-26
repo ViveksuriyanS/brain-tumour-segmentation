@@ -1,0 +1,14 @@
+name: BraTS2021
+layout: brats
+channels: [t1, t1ce, t2, flair]
+# The three regions scored in the BraTS challenge. They are nested: WT contains TC contains ET.
+regions:
+  WT: [1, 2, 4]     # whole tumour, including swelling (oedema)
+  TC: [1, 4]        # tumour core
+  ET: [4]           # enhancing (active) tumour
+write_order: [[WT, 2], [TC, 1], [ET, 4]]
+normalise: zscore
+patch: [128, 128, 128]
+batch: 2
+iterations: 25000
+label_names: {2: Swelling (oedema), 1: Dead or non-enhancing core, 4: Enhancing tumour}

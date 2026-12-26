@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: If you use this software, please cite it, along with the BraTS papers.
+title: Brain Tumour Segmentation (BraTS 2021)
+type: software
+version: 0.1.0
+license: MIT
+authors:
+  - name: YOUR-NAME
+repository-code: https://github.com/YOUR-USERNAME/brain-tumour-segmentation

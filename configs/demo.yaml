@@ -1,0 +1,12 @@
+name: Synthetic demo (not patient data)
+layout: brats
+channels: [t1, t1ce, t2, flair]
+regions: {WT: [1, 2, 4], TC: [1, 4], ET: [4]}
+write_order: [[WT, 2], [TC, 1], [ET, 4]]
+patch: [48, 48, 48]
+batch: 2
+base_width: 8
+iterations: 900
+val_every: 150
+lr: 0.002
+label_names: {2: Swelling (oedema), 1: Dead or non-enhancing core, 4: Enhancing tumour}

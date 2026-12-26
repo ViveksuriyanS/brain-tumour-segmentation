@@ -1,0 +1,21 @@
+# Never commit patient scans, caches or model weights
+*.nii
+*.nii.gz
+*.npy
+*.npz
+*.pt
+/data/
+/work/
+/runs/
+/demo/
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+build/
+dist/
+.DS_Store

@@ -1,0 +1,81 @@
+"""Command line: tumorseg <command> --help"""
+
+import argparse
+import json
+
+import matplotlib
+
+from .config import auto_config, load_config
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="tumorseg")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def cmd(name, help, *flags):
+        p = sub.add_parser(name, help=help)
+        for f, kw in flags:
+            p.add_argument(f, **kw)
+
+    req = dict(required=True)
+    cfg, work = ("--config", req), ("--work", req)
+    data, out, ckpt = ("--data", req), ("--out", req), ("--ckpt", req)
+    hours = ("--max-hours", dict(type=float, help="stop cleanly after this long; rerun to resume"))
+    cmd(
+        "download",
+        "fetch BraTS 2021 from Kaggle",
+        out,
+        ("--limit", dict(type=int)),
+        ("--source", dict(help="folder that already holds the Kaggle files")),
+    )
+    cmd("demo-data", "make synthetic scans", out, ("--kind", dict(choices=["brats", "ct"], default="brats")))
+    cmd("auto", "write a config for a new Decathlon-format dataset", data, out)
+    cmd("prepare", "split and preprocess", cfg, data, work)
+    cmd("train", "train or resume", cfg, work, out, hours)
+    cmd("evaluate", "score the held-out test set", work, ckpt, out, ("--limit", dict(type=int)))
+    cmd("predict", "segment one patient", ckpt, out, ("--images", dict(nargs="+", required=True)))
+    cmd("run", "prepare + train + evaluate", cfg, data, work, out, hours)
+    cmd("app", "open the local web app", ckpt)
+    a = ap.parse_args()
+    matplotlib.use("Agg")  # draw to files, never to a window
+
+    if a.cmd == "download":
+        from .data.download import download_brats
+
+        print("Data folder:", download_brats(a.out, a.limit, source=a.source))
+    elif a.cmd == "demo-data":
+        from .data import synthetic
+
+        (synthetic.make_brats if a.kind == "brats" else synthetic.make_ct)(a.out)
+    elif a.cmd == "auto":
+        print(json.dumps(auto_config(a.data, a.out), indent=1))
+    elif a.cmd == "predict":
+        from .engine.inference import predict_to_file
+
+        for r, v in predict_to_file(a.ckpt, a.images, a.out).items():
+            print(f"{r}: {v:.1f} ml")
+    elif a.cmd == "app":
+        from .app import build_app
+
+        build_app(a.ckpt).launch()
+    elif a.cmd == "evaluate":
+        from .engine.evaluator import evaluate
+
+        evaluate(a.work, a.ckpt, a.out, limit=a.limit)
+    else:
+        from .data.preprocessing import prepare
+        from .engine.trainer import train
+
+        c = load_config(a.config)
+        if a.cmd in ("prepare", "run"):
+            prepare(a.data, a.work, c)
+        if a.cmd in ("train", "run"):
+            train(a.work, c, a.out, a.max_hours)
+        if a.cmd == "run":
+            from .engine.evaluator import evaluate
+
+            evaluate(a.work, f"{a.out}/best.pt", f"{a.out}/test")
+
+
+if __name__ == "__main__":
+    main()

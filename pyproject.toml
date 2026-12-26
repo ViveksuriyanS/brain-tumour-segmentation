@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tumorseg"
+description = "3D brain tumour segmentation on BraTS 2021, reusable for other cancers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dynamic = ["version"]
+dependencies = [
+    "torch>=2.4", "numpy", "scipy", "pandas", "nibabel", "matplotlib", "pyyaml", "kagglehub",
+]
+
+[project.optional-dependencies]
+app = ["gradio"]
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+tumorseg = "tumorseg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "tumorseg.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip() is only used on pairs of equal length here
+
+[tool.ruff.lint.per-file-ignores]
+"notebooks/*" = ["E402", "E501"]
+"scripts/build_notebook.py" = ["E501"]

@@ -1,0 +1,142 @@
+# Brain Tumour Segmentation (BraTS 2021)
+
+[![CI](https://github.com/YOUR-USERNAME/brain-tumour-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/YOUR-USERNAME/brain-tumour-segmentation/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
+An end-to-end 3D deep learning pipeline that outlines brain tumours in MRI scans. The same code retrains on other
+cancers by changing one config file.
+
+> **Research and learning only. This is not a medical device.**
+
+![Model output next to the reference label](docs/images/synthetic_demo.png)
+
+*Output on **synthetic** test scans: brain MRI (top) and an organ CT set up automatically (bottom). These show that the
+pipeline works, not how well it does on patients.*
+
+## Highlights
+
+- **Complete pipeline:** download, preprocessing, training, testing, single-patient prediction and a web app.
+- **3D residual U-Net** in plain PyTorch, with deep supervision and mixed precision.
+- **Reusable:** `tumorseg auto` reads a new dataset and writes its config (voxel size, patch size, network depth).
+- **Honest evaluation:** patient-level splits, an untouched test set, confidence intervals and worst-case scores.
+- **Tested:** checks cover orientation, resampling, patient leakage, resuming and full runs on synthetic scans.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A[Four MRI scans] --> B[Crop and normalise]
+    B --> C[3D patches<br/>half centred on tumour]
+    C --> D[Residual U-Net]
+    D --> E[Overlapping windows<br/>and flip averaging]
+    E --> F[Tumour mask<br/>in original geometry]
+    F --> G[Dice, HD95,<br/>volumes, web app]
+```
+
+The model predicts the three regions scored in the BraTS challenge: **whole tumour** (WT, includes swelling),
+**tumour core** (TC) and **enhancing tumour** (ET). See [docs/method.md](docs/method.md) for the design choices.
+
+## Results
+
+Dice measures overlap with the expert outline (0 = none, 1 = perfect).
+
+| Model | Data | WT | TC | ET |
+|---|---|---|---|---|
+| This repository | BraTS 2021, held-out 10% | *pending* | *pending* | *pending* |
+| [BraTS 2021 winner](https://arxiv.org/abs/2112.04653) | BraTS 2021, challenge test set | 0.932 | 0.888 | 0.884 |
+
+The two rows use different test patients, so they are a guide, not a like-for-like comparison.
+
+**Why not report accuracy?** Tumour fills a tiny part of a scan, so a model that finds *nothing* can still score
+about 99% voxel accuracy. The evaluation prints that baseline alongside the real scores.
+
+## Getting started
+
+```bash
+git clone https://github.com/YOUR-USERNAME/brain-tumour-segmentation.git
+cd brain-tumour-segmentation
+pip install -e ".[app,dev]"
+```
+
+**Try it without a GPU or patient data** (a few minutes on a CPU):
+
+```bash
+tumorseg demo-data --out demo/data
+tumorseg run --config configs/demo.yaml --data demo/data --work demo/work --out demo/run
+```
+
+**Train on BraTS 2021** (NVIDIA GPU needed):
+
+```bash
+tumorseg download --out data/brats --limit 250      # drop --limit for all 1,251 patients
+tumorseg run --config configs/brats2021.yaml --data data/brats --work work/brats --out runs/brats
+```
+
+Repeat the `run` command to resume. No GPU? Use [notebooks/brats_kaggle.ipynb](notebooks/brats_kaggle.ipynb) on Kaggle.
+
+**Use a trained model:**
+
+```bash
+tumorseg predict --ckpt runs/brats/best.pt --out mask.nii.gz \
+    --images t1.nii.gz t1ce.nii.gz t2.nii.gz flair.nii.gz
+tumorseg app --ckpt runs/brats/best.pt
+```
+
+## Other cancers
+
+```bash
+tumorseg auto --data data/Task03_Liver --out configs/liver.yaml
+tumorseg run --config configs/liver.yaml --data data/Task03_Liver --work work/liver --out runs/liver
+```
+
+This works for 3D CT or MRI with expert outlines in
+[Medical Segmentation Decathlon](http://medicaldecathlon.com/) format. Each cancer needs its own training run.
+Details: [docs/new_dataset.md](docs/new_dataset.md).
+
+## Project structure
+
+```text
+brain-tumour-segmentation/
+├── .github/              CI workflow and issue template
+├── configs/              one YAML file per dataset
+├── docs/                 method, model card, guide to new datasets
+├── notebooks/            Kaggle training notebook
+├── scripts/              notebook generator
+├── src/tumorseg/
+│   ├── data/             download, splits, NIfTI I/O, preprocessing, augmentation, synthetic scans
+│   ├── models/           residual U-Net and losses
+│   ├── engine/           training, prediction, evaluation
+│   ├── app.py            Gradio web app
+│   ├── cli.py            command line
+│   ├── config.py         config loading and automatic planning
+│   ├── metrics.py        Dice, HD95, sensitivity, precision
+│   └── visualisation.py  overlay pictures
+└── tests/
+```
+
+## Limitations
+
+- Every BraTS patient has a tumour, so the model cannot say whether a person has one.
+- It was designed for adult glioma. Other brain tumours need their own training data.
+- Inputs must match BraTS preprocessing: four aligned sequences, skull removed, 1 mm voxels.
+- Performance on scanners and hospitals outside BraTS has not been tested.
+
+More in the [model card](docs/model_card.md).
+
+## Development
+
+```bash
+make test    # run the tests
+make lint    # check style
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Acknowledgements
+
+Data: BraTS 2021 ([Baid et al., 2021](https://arxiv.org/abs/2107.02314)), via
+[Kaggle](https://www.kaggle.com/datasets/dschettler8845/brats-2021-task1). Please cite the BraTS papers if you use it.
+The design follows ideas from nnU-Net ([Isensee et al.](https://arxiv.org/abs/1904.08128)).
+
+Code is released under the [MIT License](LICENSE). The dataset has its own terms and is not included.
