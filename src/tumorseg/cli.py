@@ -43,6 +43,16 @@ def main():
         ("--limit", dict(type=int)),
     )
     cmd(
+        "finetune",
+        "adapt a trained model to a small dataset, cross-testing every patient",
+        cfg,
+        data,
+        ckpt,
+        work,
+        out,
+        ("--folds", dict(type=int, default=5)),
+    )
+    cmd(
         "report",
         "write one results table per dataset",
         out,
@@ -77,6 +87,10 @@ def main():
         from .engine.evaluator import evaluate_external
 
         evaluate_external(a.data, load_config(a.config), a.ckpt, a.out, limit=a.limit)
+    elif a.cmd == "finetune":
+        from .engine.crossval import cross_validate
+
+        cross_validate(a.data, load_config(a.config), a.ckpt, a.work, a.out, a.folds)
     elif a.cmd == "report":
         from .report import write_report
 

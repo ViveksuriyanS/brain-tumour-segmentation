@@ -29,7 +29,8 @@ def validate(model, cfg, work, ids, device):
     return np.mean(scores, 0)
 
 
-def train(work, cfg, out, max_hours=None):
+def train(work, cfg, out, max_hours=None, init=None):
+    """Train, resume, or (with init) continue from the weights of an earlier model."""
     work, out = Path(work), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"])
@@ -57,6 +58,12 @@ def train(work, cfg, out, max_hours=None):
         scaler.load_state_dict(s["scaler"])
         step, best = s["step"], s["best"]
         print(f"Resuming at iteration {step}")
+    elif init:
+        s = torch.load(init, map_location=device, weights_only=True)
+        if list(s["cfg"]["regions"]) != list(cfg["regions"]) or s["cfg"]["patch"] != cfg["patch"]:
+            raise ValueError(f"{init} predicts different regions or uses another patch size")
+        model.load_state_dict(s["model"])
+        print(f"Starting from the weights in {init}")
     if step >= total:
         print("Training already finished")
         return best

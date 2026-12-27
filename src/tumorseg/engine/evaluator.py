@@ -58,12 +58,18 @@ def _score(cases, ckpt, out, data_cfg, tta, figures, title):
         print(f"  tested {k + 1}/{len(cases)}", flush=True)
     df = pd.DataFrame(rows)
     df.to_csv(out / "per_case.csv", index=False)
+    summary = summarise(df)
+    summary.to_csv(out / "summary.csv")
+    print(f"\n{title}, {len(cases)} cases\n" + summary.round(3).T.to_string())
+    return summary
+
+
+def summarise(df):
+    """Average per-patient scores into one row per region."""
     summary = df.groupby("region", sort=False).mean(numeric_only=True)
     ci = {r: bootstrap_ci(g["dice"]) for r, g in df.groupby("region", sort=False)}
     summary.insert(1, "dice_ci_low", [ci[r][0] for r in summary.index])
     summary.insert(2, "dice_ci_high", [ci[r][1] for r in summary.index])
     summary.insert(3, "dice_worst_case", df.groupby("region", sort=False)["dice"].min())
-    summary.insert(0, "cases", len(cases))
-    summary.to_csv(out / "summary.csv")
-    print(f"\n{title}, {len(cases)} cases\n" + summary.round(3).T.to_string())
+    summary.insert(0, "cases", df["case"].nunique())
     return summary

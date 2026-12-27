@@ -71,7 +71,14 @@ The same model was tested, without retraining, on 146 patients from Nigeria (Bra
 | BraTS-Africa, 51 patients with other tumours | 0.815 | 0.765 | 0.789 |
 
 The whole tumour holds up fairly well in glioma, but the core and enhancing tumour drop clearly. Details:
-[docs/results.md](docs/results.md).
+[docs/results.md](docs/results.md). What went wrong, patient by patient: [docs/failure_analysis.md](docs/failure_analysis.md).
+
+To adapt a trained model to a small dataset, and score every patient with a model that never saw them:
+
+```bash
+tumorseg finetune --config configs/brats_africa_finetune.yaml --data data/brats_africa \
+    --ckpt runs/brats/best.pt --work work/africa --out runs/africa_finetune
+```
 
 **Why not report accuracy?** Tumour fills a tiny part of a scan, so a model that finds *nothing* can still score
 about 99% voxel accuracy. The evaluation prints that baseline alongside the real scores.
