@@ -57,3 +57,12 @@ def test_new_file_names_are_found(tmp_path):
     found = find_cases(tmp_path, load_config(ROOT / "configs/brats2023.yaml"))
     assert [c["id"] for c in found] == ["BraTS-SSA-00000-000", "BraTS-SSA-00001-000"]
     assert all(len(c["images"]) == 4 for c in found)
+
+
+def test_unzipped_files_are_found(tmp_path):
+    synthetic.make_brats(tmp_path, n=2, size=40, new_names=True)
+    for f in list(tmp_path.rglob("*.nii.gz")):
+        nib.save(nib.load(f), f.with_suffix(""))
+        f.unlink()
+    found = find_cases(tmp_path, load_config(ROOT / "configs/brats2023.yaml"))
+    assert len(found) == 2 and all(Path(p).exists() for c in found for p in c["images"])
