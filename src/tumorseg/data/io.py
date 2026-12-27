@@ -1,5 +1,6 @@
 """Read and write NIfTI volumes without losing their orientation."""
 
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import nibabel as nib
@@ -8,11 +9,19 @@ import numpy as np
 RAS = nib.orientations.axcodes2ornt("RAS")
 
 
+def _open(path):
+    """Read unzipped files whole: on network drives (Kaggle inputs) nibabel is about ten times slower."""
+    if str(path).endswith(".nii"):
+        return nib.Nifti1Image.from_bytes(Path(path).read_bytes())
+    return nib.load(path)
+
+
 def load_image(paths):
     """Return (C,X,Y,Z) float32 in RAS orientation, voxel spacing, and what is needed to undo it."""
     vols, ref = [], None
-    for p in paths:
-        orig = nib.load(p)
+    with ThreadPoolExecutor() as pool:
+        files = list(pool.map(_open, paths))
+    for p, orig in zip(paths, files):
         img = nib.as_closest_canonical(orig)
         arr = np.asarray(img.dataobj, dtype=np.float32)
         vols += [arr] if arr.ndim == 3 else [arr[..., i] for i in range(arr.shape[3])]
@@ -26,7 +35,7 @@ def load_image(paths):
 
 
 def load_label(path):
-    img = nib.as_closest_canonical(nib.load(path))
+    img = nib.as_closest_canonical(_open(path))
     return np.rint(np.asarray(img.dataobj, dtype=np.float32)).astype(np.uint8)
 
 

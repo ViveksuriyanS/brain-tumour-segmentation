@@ -8,7 +8,7 @@ import torch
 from tumorseg.data.augment import augment
 from tumorseg.data.cases import make_splits
 from tumorseg.data.download import download_brats
-from tumorseg.data.io import load_label, save_label
+from tumorseg.data.io import load_image, load_label, save_label
 from tumorseg.data.preprocessing import prepare
 from tumorseg.metrics import dice
 
@@ -73,3 +73,14 @@ def test_rotation_keeps_real_size_when_voxels_are_not_cubes(monkeypatch):
     )
     _, out = augment(y.clone(), y, sp)
     assert dice(out.numpy() > 0, y.numpy() > 0) > 0.95  # a sphere stays the same sphere
+
+
+def test_unzipped_files_load_the_same_as_zipped_ones(tmp_path):
+    data = np.random.default_rng(0).integers(0, 200, (12, 10, 8)).astype(np.int16)
+    img = nib.Nifti1Image(data, np.diag([-1, -1, 2, 1]))
+    img.header.set_slope_inter(0.5, 3)
+    for n in ("a.nii", "a.nii.gz"):
+        nib.save(img, tmp_path / n)
+    (a, sa, _), (b, sb, _) = (load_image([tmp_path / n] * 2) for n in ("a.nii", "a.nii.gz"))
+    assert np.array_equal(a, b) and np.array_equal(sa, sb) and a.shape == (2, 12, 10, 8)
+    assert np.array_equal(load_label(tmp_path / "a.nii"), load_label(tmp_path / "a.nii.gz"))
