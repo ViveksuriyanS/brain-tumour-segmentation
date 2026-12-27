@@ -19,7 +19,11 @@ Reviewed on 27 December 2026 from [The Cancer Imaging Archive](https://www.cance
 ## Points to remember
 - MU-Glioma-Post outlines were drafted by an nnU-Net model, then checked and refined by neuroradiologists.
 - MU-Glioma-Post is not the official BraTS 2024 set. It uses the same four labels.
-- No overlap between these sets and BraTS 2021 is documented on their TCIA pages, but it has not been ruled out scan by scan.
+- No copies of the 250 BraTS 2021 scans used here were found in either set. The closest matches (0.935 and 0.941) look like
+  different patients: two different BraTS 2021 patients reach 0.932, and the same scan would be near 1.
+
+- About a third of the hand-corrected UTSW-Glioma masks contain labels 3 or 5, which the archive page does not
+  explain. `tumorseg arrange` leaves those patients out rather than guess what the labels mean.
 
 ## Use one
 ```bash

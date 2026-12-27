@@ -60,8 +60,8 @@ def test_after_treatment_model_starts_from_2021_and_both_are_scored_on_the_same_
         train(tmp_path / "w", cfg, tmp_path / "o3", init=tmp_path / "o2/best.pt")
 
 
-def test_utsw_uses_only_hand_corrected_masks(tmp_path):
-    synthetic.make_brats(tmp_path / "raw", n=2, size=40)
+def test_utsw_uses_only_hand_corrected_masks_with_defined_labels(tmp_path, capsys):
+    synthetic.make_brats(tmp_path / "raw", n=3, size=40)
     for i, seg in enumerate(sorted((tmp_path / "raw").rglob("*_seg.nii.gz"))):
         d = tmp_path / "ut" / f"BT{i + 1:04d}"
         d.mkdir(parents=True)
@@ -71,7 +71,13 @@ def test_utsw_uses_only_hand_corrected_masks(tmp_path):
         if i == 0:
             nib.save(nib.load(seg), d / "rtumorseg_manual_correction.nii")
             nib.save(nib.load(seg), d / "tumorseg_manual_correction.nii")
+        if i == 2:
+            img = nib.load(seg)
+            lab = np.asarray(img.dataobj).astype(np.uint8)
+            lab[0, 0, 0] = 3
+            nib.save(nib.Nifti1Image(lab, img.affine), d / "rtumorseg_manual_correction.nii")
     data = arrange(tmp_path / "ut", tmp_path / "data", "utsw-glioma")
+    assert "1 scans ready" in (said := capsys.readouterr().out) and "1 left out" in said
     found = find_cases(data, load_config(ROOT / "configs/utsw_glioma.yaml"))
     assert [c["id"] for c in found] == ["UTSW-0001"]
     assert Path(found[0]["label"]).resolve().name == "rtumorseg_manual_correction.nii"

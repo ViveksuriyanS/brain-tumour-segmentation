@@ -2,7 +2,12 @@
 
 import re
 import shutil
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+import numpy as np
+
+from .io import load_label
 
 # mask: file that marks a usable case, with the case number in its path | scans: BraTS name -> original name
 LAYOUTS = {
@@ -18,6 +23,8 @@ LAYOUTS = {
         name="UTSW-{0}",
         scans=dict(t1n="brain_t1", t1c="brain_t1ce", t2w="brain_t2", t2f="brain_flair"),
         prefix="",
+        # About a third of these masks also contain 3 or 5, which the archive page does not define.
+        labels={0, 1, 2, 4},
     ),
 }
 
@@ -32,11 +39,15 @@ def _link(src, target):
 
 def arrange(source, dest, kind):
     """Link every labelled scan of a known dataset into dest under BraTS-style names."""
-    spec, dest, done = LAYOUTS[kind], Path(dest), 0
-    for mask in sorted(Path(source).rglob("*.nii*")):
-        hit = re.search(spec["mask"], mask.as_posix())
-        if not hit:
-            continue
+    spec, dest, done, undefined = LAYOUTS[kind], Path(dest), 0, 0
+    found = [(m, re.search(spec["mask"], m.as_posix())) for m in sorted(Path(source).rglob("*.nii*"))]
+    found = [(m, hit) for m, hit in found if hit]
+    if "labels" in spec:
+        with ThreadPoolExecutor() as pool:
+            values = pool.map(lambda f: set(np.unique(load_label(f[0])).tolist()), found)
+            keep = [f for f, v in zip(found, values) if v <= spec["labels"]]
+        found, undefined = keep, len(found) - len(keep)
+    for mask, hit in found:
         ext = ".nii.gz" if mask.name.endswith(".gz") else ".nii"
         cid = spec["name"].format(*hit.groups())
         scans = {
@@ -53,5 +64,7 @@ def arrange(source, dest, kind):
         done += 1
     if not done:
         raise FileNotFoundError(f"No {kind} cases found in {source}")
-    print(f"{done} scans ready in {dest}")
+    print(
+        f"{done} scans ready in {dest}" + (f"; {undefined} left out: undefined labels" if undefined else "")
+    )
     return dest
