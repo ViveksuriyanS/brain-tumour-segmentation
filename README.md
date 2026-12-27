@@ -60,6 +60,19 @@ model was scored on 25 patients from the public training data. Small differences
 Averages are good, but some patients are segmented poorly, as the worst-case row shows. The model was trained on 200
 patients for 25,000 steps, with 25 more used to choose the best checkpoint. The run took 6 h 26 min on a Kaggle T4 GPU.
 
+### Outside test: does it work in other hospitals?
+
+The same model was tested, without retraining, on 146 patients from Nigeria (BraTS-Africa).
+
+| Test set (Dice) | WT | TC | ET |
+|---|---|---|---|
+| BraTS 2021, 25 patients | 0.918 | 0.914 | 0.872 |
+| BraTS-Africa, 95 glioma patients | 0.886 | 0.745 | 0.735 |
+| BraTS-Africa, 51 patients with other tumours | 0.815 | 0.765 | 0.789 |
+
+The whole tumour holds up fairly well in glioma, but the core and enhancing tumour drop clearly. Details:
+[docs/results.md](docs/results.md).
+
 **Why not report accuracy?** Tumour fills a tiny part of a scan, so a model that finds *nothing* can still score
 about 99% voxel accuracy. The evaluation prints that baseline alongside the real scores.
 
@@ -152,7 +165,7 @@ brain-tumour-segmentation/
 - Every BraTS patient has a tumour, so the model cannot say whether a person has one.
 - It was designed for adult glioma. Other brain tumours need their own training data.
 - Inputs must match BraTS preprocessing: four aligned sequences, skull removed, 1 mm voxels.
-- Performance on scanners and hospitals outside BraTS has not been tested.
+- Scores drop on scans from other hospitals, and some patients fail completely. See the outside test above.
 
 More in the [model card](docs/model_card.md).
 
@@ -166,6 +179,9 @@ make lint    # check style
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgements
+
+Outside test data: BraTS-Africa, Adewole et al. (2024), The Cancer Imaging Archive,
+[doi:10.7937/v8h6-8x67](https://doi.org/10.7937/v8h6-8x67), CC BY 4.0.
 
 Data: BraTS 2021 ([Baid et al., 2021](https://arxiv.org/abs/2107.02314)), via
 [Kaggle](https://www.kaggle.com/datasets/dschettler8845/brats-2021-task1). Please cite the BraTS papers if you use it.

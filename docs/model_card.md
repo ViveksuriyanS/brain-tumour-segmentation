@@ -18,7 +18,7 @@ Research, teaching and method comparison.
 - Children's tumours, metastases, meningioma, or scans taken after surgery.
 
 ## Risks
-- **Different hospitals:** scores may drop on scanners and protocols not seen in training.
+- **Different hospitals:** scores dropped on scans from Nigeria, and a few patients failed completely (see below).
 - **Uneven performance:** averages hide failures. Check the worst cases in `per_case.csv`, especially small tumours.
 - **Fairness:** performance has not been checked by age, sex or ethnicity.
 
@@ -33,3 +33,13 @@ Scored once on 25 held-out patients that were not used for training or for choos
 | HD95 (mm) | 7.8 | 4.1 | 3.8 |
 
 The test set is small and comes from the same collection as the training data, so expect different scores elsewhere.
+
+### Outside test
+BraTS-Africa, 146 patients, no retraining. Mean Dice:
+
+| | WT | TC | ET |
+|---|---|---|---|
+| Glioma (95) | 0.886 | 0.745 | 0.735 |
+| Other brain tumours (51) | 0.815 | 0.765 | 0.789 |
+
+The model tends to miss enhancing tumour rather than invent it. Details are in [results.md](results.md).
