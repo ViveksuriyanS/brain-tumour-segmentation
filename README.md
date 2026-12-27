@@ -135,6 +135,10 @@ Scores for each dataset are kept in separate tables in [docs/results.md](docs/re
 | BraTS 2021 | `brats2021.yaml` | Adult glioma. The BraTS 2023 adult glioma set has the same patients |
 | BraTS 2023: Africa, meningioma, metastases | `brats2023.yaml` | Use one dataset per run |
 | BraTS 2024: adult glioma after treatment | `brats2024_post_treatment.yaml` | Adds a surgical cavity label |
+| MU-Glioma-Post: adult glioma after treatment | `mu_glioma_post.yaml` | Open data with the BraTS 2024 labels |
+| UTSW-Glioma: adult glioma before treatment | `utsw_glioma.yaml` | Open data, for an outside test |
+
+The last two need `tumorseg arrange` first. See [docs/datasets.md](docs/datasets.md) for which datasets fit and why.
 
 Test a trained model on another dataset without retraining it, then build the tables:
 

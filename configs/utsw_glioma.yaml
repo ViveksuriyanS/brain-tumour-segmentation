@@ -1,0 +1,15 @@
+# Adult glioma before treatment (UTSW-Glioma, UT Southwestern). BraTS 2021 label numbers, newer file names.
+name: UTSW-Glioma
+layout: brats
+separator: "-"
+channels: [t1n, t1c, t2w, t2f]
+regions:
+  WT: [1, 2, 4]
+  TC: [1, 4]
+  ET: [4]
+write_order: [[WT, 2], [TC, 1], [ET, 4]]
+label_names: {2: Swelling (oedema), 1: Dead or non-enhancing core, 4: Enhancing tumour}
+normalise: zscore
+patch: [128, 128, 128]
+batch: 2
+iterations: 25000

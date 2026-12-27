@@ -21,12 +21,17 @@ def evaluate(work, ckpt, out, tta=True, limit=None, figures=6):
     return _score([cases[i] for i in ids], ckpt, out, None, tta, figures, "Held-out test set")
 
 
-def evaluate_external(data_dir, data_cfg, ckpt, out, tta=True, limit=None, figures=6):
+def evaluate_external(data_dir, data_cfg, ckpt, out, tta=True, limit=None, figures=6, work=None):
     """Score a trained model on a different dataset, without retraining it.
 
     The dataset may number its labels differently, as long as its regions have the same names.
+    With work, only that folder's held-out test scans are used, so two models can be compared on them.
     """
-    cases = find_cases(data_dir, data_cfg)[:limit]
+    cases = find_cases(data_dir, data_cfg)
+    if work:
+        ids = set(json.loads((Path(work) / "splits.json").read_text())["test"])
+        cases = [c for c in cases if c["id"] in ids]
+    cases = cases[:limit]
     return _score(cases, ckpt, out, data_cfg, tta, figures, "External test set")
 
 

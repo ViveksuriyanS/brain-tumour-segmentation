@@ -21,6 +21,7 @@ def main():
     cfg, work = ("--config", req), ("--work", req)
     data, out, ckpt = ("--data", req), ("--out", req), ("--ckpt", req)
     hours = ("--max-hours", dict(type=float, help="stop cleanly after this long; rerun to resume"))
+    init = ("--init", dict(help="start from the weights of this trained model"))
     cmd(
         "download",
         "fetch BraTS 2021 from Kaggle",
@@ -28,10 +29,17 @@ def main():
         ("--limit", dict(type=int)),
         ("--source", dict(help="folder that already holds the Kaggle files")),
     )
+    cmd(
+        "arrange",
+        "give another public dataset BraTS file names",
+        data,
+        out,
+        ("--kind", dict(choices=["mu-glioma-post", "utsw-glioma"], required=True)),
+    )
     cmd("demo-data", "make synthetic scans", out, ("--kind", dict(choices=["brats", "ct"], default="brats")))
     cmd("auto", "write a config for a new Decathlon-format dataset", data, out)
     cmd("prepare", "split and preprocess", cfg, data, work)
-    cmd("train", "train or resume", cfg, work, out, hours)
+    cmd("train", "train or resume", cfg, work, out, hours, init)
     cmd("evaluate", "score the held-out test set", work, ckpt, out, ("--limit", dict(type=int)))
     cmd(
         "external",
@@ -41,6 +49,7 @@ def main():
         ckpt,
         out,
         ("--limit", dict(type=int)),
+        ("--work", dict(help="score only the held-out test scans of this work folder")),
     )
     cmd(
         "finetune",
@@ -59,7 +68,7 @@ def main():
         ("--result", dict(action="append", required=True, metavar="NAME=summary.csv")),
     )
     cmd("predict", "segment one patient", ckpt, out, ("--images", dict(nargs="+", required=True)))
-    cmd("run", "prepare + train + evaluate", cfg, data, work, out, hours)
+    cmd("run", "prepare + train + evaluate", cfg, data, work, out, hours, init)
     cmd("app", "open the local web app", ckpt)
     a = ap.parse_args()
     matplotlib.use("Agg")  # draw to files, never to a window
@@ -68,6 +77,10 @@ def main():
         from .data.download import download_brats
 
         print("Data folder:", download_brats(a.out, a.limit, source=a.source))
+    elif a.cmd == "arrange":
+        from .data.arrange import arrange
+
+        arrange(a.data, a.out, a.kind)
     elif a.cmd == "demo-data":
         from .data import synthetic
 
@@ -86,7 +99,7 @@ def main():
     elif a.cmd == "external":
         from .engine.evaluator import evaluate_external
 
-        evaluate_external(a.data, load_config(a.config), a.ckpt, a.out, limit=a.limit)
+        evaluate_external(a.data, load_config(a.config), a.ckpt, a.out, limit=a.limit, work=a.work)
     elif a.cmd == "finetune":
         from .engine.crossval import cross_validate
 
@@ -107,7 +120,7 @@ def main():
         if a.cmd in ("prepare", "run"):
             prepare(a.data, a.work, c)
         if a.cmd in ("train", "run"):
-            train(a.work, c, a.out, a.max_hours)
+            train(a.work, c, a.out, a.max_hours, a.init)
         if a.cmd == "run":
             from .engine.evaluator import evaluate
 
