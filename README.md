@@ -62,16 +62,30 @@ patients for 25,000 steps, with 25 more used to choose the best checkpoint. The 
 
 ### Outside test: does it work in other hospitals?
 
-The same model was tested, without retraining, on 146 patients from Nigeria (BraTS-Africa).
+The same model was tested, without retraining, on patients from Nigeria (BraTS-Africa) and Texas (UTSW-Glioma).
 
 | Test set (Dice) | WT | TC | ET |
 |---|---|---|---|
 | BraTS 2021, 25 patients | 0.918 | 0.914 | 0.872 |
 | BraTS-Africa, 95 glioma patients | 0.886 | 0.745 | 0.735 |
 | BraTS-Africa, 51 patients with other tumours | 0.815 | 0.765 | 0.789 |
+| UTSW-Glioma, 241 patients | 0.911 | 0.670 | 0.726 |
+| UTSW-Glioma, only patients who have the region | 0.911 | 0.716 | 0.850 |
 
-The whole tumour holds up fairly well in glioma, but the core and enhancing tumour drop clearly. Details:
+The whole tumour holds up well in glioma, but the core and enhancing tumour drop. In UTSW-Glioma, 61 patients have no
+enhancing tumour, and marking even a speck there scores zero, so both averages are shown. Details:
 [docs/results.md](docs/results.md). What went wrong, patient by patient: [docs/failure_analysis.md](docs/failure_analysis.md).
+
+### Adapting the model
+
+| Mean Dice, before → after more training | WT | TC | ET | Surgical cavity |
+|---|---|---|---|---|
+| BraTS-Africa, 95 glioma patients | 0.886 → **0.910** | 0.745 → **0.845** | 0.735 → **0.841** | – |
+| BraTS-Africa, 51 patients with other tumours | 0.815 → **0.868** | 0.765 → **0.853** | 0.789 → **0.853** | – |
+| Glioma after treatment, 62 scans from 20 patients | 0.684 → **0.831** | 0.526 → **0.720** | 0.633 → **0.730** | new: **0.652** |
+
+Every patient was scored by a model that never trained on them. In Africa, patients with a badly missed region fell from 24
+to 11 of 146, while the average on BraTS 2021 hardly changed. The after-treatment test is small, so its scores are uncertain.
 
 To adapt a trained model to a small dataset, and score every patient with a model that never saw them:
 
@@ -174,9 +188,9 @@ brain-tumour-segmentation/
 ## Limitations
 
 - Every BraTS patient has a tumour, so the model cannot say whether a person has one.
-- It was designed for adult glioma. Other brain tumours need their own training data.
+- The main model was built for untreated adult glioma. Scans after treatment and other tumours need further training.
 - Inputs must match BraTS preprocessing: four aligned sequences, skull removed, 1 mm voxels.
-- Scores drop on scans from other hospitals, and some patients fail completely. See the outside test above.
+- Scores drop on scans from other hospitals, and some patients fail completely. See the outside tests above.
 
 More in the [model card](docs/model_card.md).
 
@@ -191,7 +205,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Acknowledgements
 
-Outside test data: BraTS-Africa, Adewole et al. (2024), The Cancer Imaging Archive,
+Outside test data: UTSW-Glioma, Reddy et al. (2026), [doi:10.7937/dfae-1b86](https://doi.org/10.7937/dfae-1b86);
+MU-Glioma-Post, [doi:10.7937/7k9k-3c83](https://doi.org/10.7937/7k9k-3c83); both CC BY 4.0. BraTS-Africa, Adewole et al. (2024), The Cancer Imaging Archive,
 [doi:10.7937/v8h6-8x67](https://doi.org/10.7937/v8h6-8x67), CC BY 4.0.
 
 Data: BraTS 2021 ([Baid et al., 2021](https://arxiv.org/abs/2107.02314)), via

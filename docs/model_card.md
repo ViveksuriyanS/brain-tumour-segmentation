@@ -1,6 +1,6 @@
 # Model card
 
-**Status:** trained and tested on a 250-patient subset. The trained weights are not released.
+**Status:** main model trained and tested on a 250-patient subset; adapted versions tested on two more datasets. The trained weights are not released.
 
 | | |
 |---|---|
@@ -15,10 +15,10 @@ Research, teaching and method comparison.
 ## Not intended for
 - Diagnosis, treatment planning or any clinical decision.
 - Deciding whether a person has a tumour. The training data has no healthy scans.
-- Children's tumours, metastases, meningioma, or scans taken after surgery.
+- Children's tumours, metastases or meningioma. Scans taken after surgery need the adapted version, for research only.
 
 ## Risks
-- **Different hospitals:** scores dropped on scans from Nigeria, and a few patients failed completely (see below).
+- **Different hospitals:** scores dropped on scans from Nigeria and Texas, and a few patients failed completely (see below).
 - **Uneven performance:** averages hide failures. Check the worst cases in `per_case.csv`, especially small tumours.
 - **Fairness:** performance has not been checked by age, sex or ethnicity.
 
@@ -35,11 +35,26 @@ Scored once on 25 held-out patients that were not used for training or for choos
 The test set is small and comes from the same collection as the training data, so expect different scores elsewhere.
 
 ### Outside test
-BraTS-Africa, 146 patients, no retraining. Mean Dice:
+No retraining. Mean Dice:
 
 | | WT | TC | ET |
 |---|---|---|---|
-| Glioma (95) | 0.886 | 0.745 | 0.735 |
-| Other brain tumours (51) | 0.815 | 0.765 | 0.789 |
+| BraTS-Africa, glioma (95) | 0.886 | 0.745 | 0.735 |
+| BraTS-Africa, other brain tumours (51) | 0.815 | 0.765 | 0.789 |
+| UTSW-Glioma (241) | 0.911 | 0.670 | 0.726 |
+| UTSW-Glioma, only patients who have the region | 0.911 | 0.716 | 0.850 |
+| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.684 | 0.526 | 0.633 |
 
-The model tends to miss enhancing tumour rather than invent it. Details are in [results.md](results.md).
+On the African scans the model tends to miss enhancing tumour rather than invent it. On UTSW-Glioma it often adds a tiny false
+mark where there is none.
+
+### Adapted versions
+Mean Dice on patients the adapted model never saw:
+
+| | WT | TC | ET | Surgical cavity |
+|---|---|---|---|---|
+| BraTS-Africa, glioma (95) | 0.910 | 0.845 | 0.841 | – |
+| BraTS-Africa, other brain tumours (51) | 0.868 | 0.853 | 0.853 | – |
+| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.831 | 0.720 | 0.730 | 0.652 |
+
+Details are in [results.md](results.md).

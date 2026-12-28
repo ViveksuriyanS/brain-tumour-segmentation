@@ -23,8 +23,8 @@ scored a Dice below 0.5. Each patient below is counted once, by its main problem
 
 ## What to do about it
 
-1. **Adapt the model** using some of these patients. See the `finetune` command, which scores every patient with a model
-   that never trained on them.
+1. **Adapt the model** using some of these patients. This has now been done: patients with a region below 0.5 fell from 24
+   to **11 of 146**. See [results.md](results.md).
 2. **Report small tumours separately**, because Dice is harsh on them.
 3. **Ask a radiologist** to review the core and swelling cases before treating them all as errors.
 
