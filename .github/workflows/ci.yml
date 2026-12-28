@@ -9,19 +9,45 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python-version: ["3.10", "3.13"]
+        include:
+          - os: windows-latest
+            python-version: "3.13"
+          - os: macos-latest
+            python-version: "3.13"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: pyproject.toml
       - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -e ".[dev]"
+      - run: pip install -e ".[app,dev]"
+      - run: pytest -q --cov=tumorseg --cov-fail-under=85
+
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install ruff==0.17.8
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest -q
+      - name: The notebook matches its generator
+        run: |
+          python scripts/build_notebook.py
+          ruff format notebooks
+          git diff --exit-code notebooks
+      - name: No scans or model weights in the repository
+        run: |
+          if git ls-files | grep -Ei '\.(nii|nii\.gz|dcm|npy|npz|pt|pth)$'; then exit 1; fi
