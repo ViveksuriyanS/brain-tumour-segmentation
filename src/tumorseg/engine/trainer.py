@@ -10,20 +10,22 @@ import torch
 from torch.utils.data import DataLoader
 
 from ..data.augment import augment
+from ..data.cases import check_unseen
 from ..data.dataset import Patches
+from ..data.preprocessing import pad_value
 from ..metrics import dice
 from ..models.losses import deep_loss
 from ..models.unet import build_model
-from .inference import pick_device, sliding_window
+from .inference import pick_device, seen_ids, sliding_window
 
 
-def validate(model, cfg, work, ids, device):
+def validate(model, cfg, cache, ids, device):
     model.eval()
     scores = []
     for cid in ids:
-        x = torch.from_numpy(np.load(work / "cache" / f"{cid}_x.npy").astype(np.float32))
-        y = np.load(work / "cache" / f"{cid}_y.npy") > 0
-        p = sliding_window(model, x, cfg["patch"], device).numpy() > 0.5
+        x = torch.from_numpy(np.load(cache / f"{cid}_x.npy").astype(np.float32))
+        y = np.load(cache / f"{cid}_y.npy") > 0
+        p = sliding_window(model, x, cfg["patch"], device, fill=pad_value(x, cfg)).numpy() > 0.5
         scores.append([dice(a, b) for a, b in zip(p, y)])
     model.train()
     return np.mean(scores, 0)
@@ -34,6 +36,8 @@ def load_init(model, ckpt, cfg):
     old, new = list(ckpt["cfg"]["regions"]), list(cfg["regions"])
     if set(old) - set(new) or ckpt["cfg"]["patch"] != cfg["patch"]:
         raise ValueError("The starting model predicts regions this config lacks, or uses another patch size")
+    if any(ckpt["cfg"][k] != cfg[k] for k in ("spacing", "normalise")):
+        raise ValueError("The starting model was trained with another 'spacing' or 'normalise' setting")
     state = model.state_dict()
     for k, v in ckpt["model"].items():
         if k.startswith("heads."):  # one output per region, matched by name
@@ -46,9 +50,24 @@ def load_init(model, ckpt, cfg):
         print("New regions, learned from scratch:", [r for r in new if r not in old])
 
 
-def train(work, cfg, out, max_hours=None, init=None):
-    """Train, resume, or (with init) continue from the weights of an earlier model."""
-    work, out = Path(work), Path(out)
+MODEL_KEYS = ("channels", "patch", "spacing", "normalise", "base_width", "max_width")
+TRAIN_KEYS = ("lr", "weight_decay", "batch", "seed")
+
+
+def _same_model(a, b):
+    return list(a["regions"].items()) == list(b["regions"].items()) and all(a[k] == b[k] for k in MODEL_KEYS)
+
+
+def _save(state, path):
+    """Never leave a half-written checkpoint."""
+    tmp = path.with_suffix(".tmp")
+    torch.save(state, tmp)
+    tmp.replace(path)
+
+
+def train(work, cfg, out, max_hours=None, init=None, cache=None, allow_seen=False):
+    """Train, resume, or (with init) continue from an earlier model's weights. Returns True once finished."""
+    work, out, cache = Path(work), Path(out), Path(cache or Path(work) / "cache")
     out.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"])
     device, splits = pick_device(), json.loads((work / "splits.json").read_text())
@@ -64,11 +83,19 @@ def train(work, cfg, out, max_hours=None, init=None):
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: max(1 - i / total, 1e-3) ** 0.9)
     scaler = torch.amp.GradScaler("cuda", enabled=device == "cuda")
     step, best = 0, -1.0
+    split, seen = sorted(splits["train"] + splits["val"]), set(splits["train"] + splits["val"])
+    complete = True  # whether seen also covers every earlier model
     last = out / "last.pt"
     if last.exists():
         s = torch.load(last, map_location=device, weights_only=True)
-        if s["cfg"]["regions"] != cfg["regions"] or s["cfg"]["patch"] != cfg["patch"]:
+        if not _same_model(s["cfg"], cfg):
             raise ValueError(f"{last} belongs to a different config. Use a new --out folder.")
+        if s.get("split", split) != split:
+            raise ValueError(f"{last} was trained on a different split of patients. Use a new --out folder.")
+        if changed := [k for k in TRAIN_KEYS if s["cfg"][k] != cfg[k]]:
+            raise ValueError(f"{last} was trained with another value of {changed}. Use a new --out folder.")
+        seen |= set(s.get("seen", []))
+        complete = s.get("seen_complete", "seen" in s)
         model.load_state_dict(s["model"])
         opt.load_state_dict(s["opt"])
         sched.load_state_dict(s["sched"])
@@ -78,11 +105,16 @@ def train(work, cfg, out, max_hours=None, init=None):
     elif init:
         s = torch.load(init, map_location=device, weights_only=True)
         load_init(model, s, cfg)
+        if not allow_seen:  # better now than after hours of training
+            check_unseen([dict(id=i) for i in splits["test"]], seen_ids(init), cfg["group_regex"])
+        seen |= set(s.get("seen", []))
+        complete = s.get("seen_complete", "seen" in s)
         print(f"Starting from the weights in {init}")
     if step >= total:
         print("Training already finished")
-        return best
-    data = Patches(work, splits["train"], cfg, (total - step) * cfg["batch"])
+        return True
+    torch.manual_seed(cfg["seed"] + step)  # a resumed run must not repeat its earlier augmentation
+    data = Patches(cache, splits["train"], cfg, (total - step) * cfg["batch"], step * cfg["batch"])
     loader = DataLoader(
         data, cfg["batch"], num_workers=cfg["workers"], pin_memory=device == "cuda", drop_last=True
     )
@@ -112,7 +144,7 @@ def train(work, cfg, out, max_hours=None, init=None):
         step += 1
         out_of_time = max_hours and (time.time() - t0) / 3600 > max_hours
         if step % cfg["val_every"] == 0 or step == total or out_of_time:
-            d = validate(model, cfg, work, val_ids, device)
+            d = validate(model, cfg, cache, val_ids, device)
             pace = (time.time() - t0) / (step - first)
             print(
                 f"iter {step}/{total}  loss {np.mean(losses):.3f}  Dice "
@@ -123,12 +155,19 @@ def train(work, cfg, out, max_hours=None, init=None):
             with open(log, "a", newline="") as f:
                 csv.writer(f).writerow([step, np.mean(losses), d.mean(), *d])
             losses = []
-            core = dict(model=model.state_dict(), cfg=cfg, stats=stats, step=step)
+            core = dict(
+                model=model.state_dict(),
+                cfg=cfg,
+                stats=stats,
+                step=step,
+                split=split,
+                seen=sorted(seen),
+                seen_complete=complete,
+            )
             if d.mean() > best:
                 best = float(d.mean())
-                torch.save(core, out / "best.pt")
-            tmp = out / "last.tmp"  # never leave a half-written checkpoint
-            torch.save(
+                _save(core, out / "best.pt")
+            _save(
                 {
                     **core,
                     "best": best,
@@ -136,11 +175,10 @@ def train(work, cfg, out, max_hours=None, init=None):
                     "sched": sched.state_dict(),
                     "scaler": scaler.state_dict(),
                 },
-                tmp,
+                last,
             )
-            tmp.replace(last)
             if out_of_time and step < total:
                 print("Time limit reached. Run the same command again to continue.")
                 break
     print(f"Best validation Dice {best:.3f}")
-    return best
+    return step >= total

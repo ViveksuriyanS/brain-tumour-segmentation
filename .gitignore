@@ -8,6 +8,8 @@
 /work/
 /runs/
 /demo/
+run_*/
+temp/
 
 __pycache__/
 *.egg-info/
@@ -19,3 +21,4 @@ venv/
 build/
 dist/
 .DS_Store
+.coverage

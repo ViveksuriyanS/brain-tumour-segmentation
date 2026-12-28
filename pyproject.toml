@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 app = ["gradio"]
-dev = ["pytest", "ruff"]
+dev = ["pytest", "pytest-cov", "ruff"]
 
 [project.scripts]
 tumorseg = "tumorseg.cli:main"
@@ -34,9 +34,14 @@ line-length = 110
 target-version = "py310"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["B905"]  # zip() is only used on pairs of equal length here
+select = ["E", "F", "I", "B", "UP", "S", "PT", "RET", "SIM"]
+ignore = [
+    "B905",  # zip() is only used on pairs of equal length here
+    "S311",  # random numbers are for sampling, not for security
+    "PT018",
+]
 
 [tool.ruff.lint.per-file-ignores]
-"notebooks/*" = ["E402", "E501"]
+"notebooks/*" = ["E402", "E501", "S101", "S603", "S607"]
 "scripts/build_notebook.py" = ["E501"]
+"tests/*" = ["S101"]

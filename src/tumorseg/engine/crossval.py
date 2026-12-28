@@ -1,15 +1,18 @@
 """Adapt a trained model to a small dataset, and score every patient with a model that never saw them."""
 
+import hashlib
 import json
 import random
-import re
 from pathlib import Path
 
 import pandas as pd
+import torch
 
-from ..data.cases import find_cases
+from ..data.cases import check_unseen, find_cases, patient_of
+from ..data.files import read_scores, write_json
 from ..data.preprocessing import prepare
 from .evaluator import evaluate, summarise
+from .inference import seen_ids
 from .trainer import train
 
 
@@ -17,8 +20,11 @@ def make_folds(cases, cfg, folds):
     """Split patients into folds, spreading each data folder (e.g. tumour type) evenly."""
     patients = {}
     for c in cases:
-        pid = re.search(cfg["group_regex"], c["id"])[1] if cfg["group_regex"] else c["id"]
-        patients.setdefault(pid, []).append(c)
+        patients.setdefault(patient_of(c["id"], cfg["group_regex"]), []).append(c)
+    if not 2 <= folds <= len(patients) or len(patients) < 4:
+        raise ValueError(
+            f"--folds must be 2 to {len(patients)} (the patients found). At least 4 patients are needed."
+        )
     by_folder = {}
     for pid, scans in sorted(patients.items()):
         by_folder.setdefault(folder(scans[0]), []).append(pid)
@@ -40,31 +46,46 @@ def folder(case):
     return Path(case["label"]).parent.parent.name
 
 
-def cross_validate(data_dir, cfg, init, work, out, folds=5):
+def cross_validate(data_dir, cfg, init, work, out, folds=5, allow_seen=False):
     """Fine-tune once per fold from the same starting weights. Finished folds are skipped on a rerun."""
     work, out = Path(work), Path(out)
     cases = find_cases(data_dir, cfg)
-    shared = work / "cache"
-    shared.mkdir(parents=True, exist_ok=True)
+    cache = work / "cache"  # shared by all folds
+    cache.mkdir(parents=True, exist_ok=True)
+    first = torch.load(init, map_location="cpu", weights_only=True)
+    stats = first["stats"]
+    if not allow_seen:  # every patient will be a test patient once
+        for rule in {cfg["group_regex"], first["cfg"]["group_regex"]}:
+            check_unseen(cases, seen_ids(init), rule)
+    start = hashlib.sha256(Path(init).read_bytes()).hexdigest()
     for k, split in enumerate(make_folds(cases, cfg, folds)):
         w, o = work / f"fold{k}", out / f"fold{k}"
+        w.mkdir(exist_ok=True)
+        o.mkdir(parents=True, exist_ok=True)
+        plan = json.loads(json.dumps(dict(split=split, start=start, cfg=cfg)))
+        plan_file = o / "plan.json"
+        if any(o.iterdir()) and (not plan_file.exists() or json.loads(plan_file.read_text()) != plan):
+            raise ValueError(
+                f"{o} was made with other patients, settings or weights. Use a new --out folder."
+            )
+        if not plan_file.exists():
+            write_json(plan_file, plan)
         if (o / "test/summary.csv").exists():
             continue
         print(f"\n=== Fold {k + 1} of {folds} ===", {n: len(v) for n, v in split.items()}, flush=True)
-        w.mkdir(exist_ok=True)
-        if not (w / "cache").exists():
-            (w / "cache").symlink_to(shared.resolve(), target_is_directory=True)
-        (w / "splits.json").write_text(json.dumps(split))
-        prepare(data_dir, w, cfg)
-        train(w, cfg, o, init=init)
-        evaluate(w, o / "best.pt", o / "test", figures=2)
+        write_json(w / "splits.json", split)
+        if stats:  # keep the scaling the starting model was trained with (CT)
+            write_json(w / "stats.json", stats)
+        prepare(data_dir, w, cfg, cache)
+        train(w, cfg, o, init=init, cache=cache, allow_seen=allow_seen)
+        evaluate(w, o / "best.pt", o / "test", figures=2, allow_seen=allow_seen)
         (o / "last.pt").unlink()  # large, and not needed once the fold is scored
-    df = pd.concat(pd.read_csv(out / f"fold{k}/test/per_case.csv").assign(fold=k) for k in range(folds))
+    df = pd.concat(read_scores(out / f"fold{k}/test/per_case.csv").assign(fold=k) for k in range(folds))
     df["group"] = df["case"].map({c["id"]: folder(c) for c in cases})
     df.to_csv(out / "per_case.csv", index=False)
     results = {}
     for name, g in df.groupby("group"):
-        results[name] = summarise(g.drop(columns=["fold", "group"]))
+        results[name] = summarise(g.drop(columns=["fold", "group"]), cfg["group_regex"])
         results[name].to_csv(out / f"summary_{name}.csv")
         n = int(results[name]["cases"].iloc[0])
         print(f"\nCross-tested: {name}, {n} cases\n" + results[name].round(3).T.to_string())

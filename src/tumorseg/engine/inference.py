@@ -9,7 +9,7 @@ import torch.nn.functional as F
 from scipy import ndimage as ndi
 
 from ..data.io import load_image, save_label
-from ..data.preprocessing import preprocess, resample
+from ..data.preprocessing import pad_value, preprocess, resample
 from ..models.unet import build_model
 
 
@@ -25,6 +25,17 @@ def load_model(ckpt, device=None):
     return model.to(device).eval(), state["cfg"], state["stats"], device
 
 
+def seen_ids(ckpt):
+    """Scans the model was trained on or chosen with."""
+    state = torch.load(ckpt, map_location="cpu", weights_only=True)
+    if not state.get("seen_complete", "seen" in state):
+        print(
+            f"Warning: {ckpt}, or a model it started from, does not list all its training scans. "
+            "Check for shared patients yourself."
+        )
+    return state.get("seen", [])
+
+
 def _starts(size, patch):
     if size <= patch:
         return [0]
@@ -33,13 +44,14 @@ def _starts(size, patch):
 
 
 @torch.no_grad()
-def sliding_window(model, x, patch, device, tta=False):
-    """x: (C,X,Y,Z) tensor -> region probabilities. Overlapping patches, centre-weighted."""
+def sliding_window(model, x, patch, device, tta=False, fill=0.0):
+    """x: (C,X,Y,Z) tensor -> region probabilities. Overlapping patches, centre-weighted.
+
+    fill pads scans smaller than a patch, and must match the padding used in training (pad_value).
+    """
     shape = x.shape[1:]
     gap = [max(p - s, 0) for p, s in zip(patch, shape)]
-    x = F.pad(
-        x, [v for g in reversed(gap) for v in (g // 2, g - g // 2)], value=float(x.min()) if any(gap) else 0
-    )
+    x = F.pad(x, [v for g in reversed(gap) for v in (g // 2, g - g // 2)], value=fill)
     axes = [torch.exp(-0.5 * ((torch.arange(p) - (p - 1) / 2) / (p / 8)) ** 2) for p in patch]
     w = (axes[0][:, None, None] * axes[1][None, :, None] * axes[2][None, None, :]).clamp_min(1e-3)
     flips = [[a for a, f in zip((2, 3, 4), c) if f] for c in product((0, 1), repeat=3)] if tta else [[]]
@@ -81,7 +93,7 @@ def merge(masks, cfg):
 def predict_case(model, cfg, stats, device, paths, tta=False):
     img, spacing, ref = load_image(paths)
     x, geo = preprocess(img, spacing, cfg, stats)
-    prob = sliding_window(model, torch.from_numpy(x), cfg["patch"], device, tta).numpy()
+    prob = sliding_window(model, torch.from_numpy(x), cfg["patch"], device, tta, pad_value(x, cfg)).numpy()
     crop = resample(prob, geo["native"]) > 0.5
     label = np.zeros(img.shape[1:], np.uint8)
     label[tuple(geo["box"])] = merge(clean(crop, cfg, spacing), cfg)
@@ -93,6 +105,8 @@ def volumes_ml(label, cfg, spacing):
 
 
 def predict_to_file(ckpt, paths, out, tta=True):
+    if Path(out).resolve() in {Path(p).resolve() for p in paths}:
+        raise ValueError("--out would overwrite one of the input scans")
     model, cfg, stats, dev = load_model(ckpt)
     label, _, spacing, ref = predict_case(model, cfg, stats, dev, paths, tta)
     Path(out).parent.mkdir(parents=True, exist_ok=True)

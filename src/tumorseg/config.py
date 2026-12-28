@@ -35,11 +35,14 @@ DEFAULTS = dict(
 
 
 def load_config(path):
-    user = yaml.safe_load(Path(path).read_text())
+    user = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     unknown = set(user) - set(DEFAULTS) - {"name"}
     if unknown:
         raise ValueError(f"Unknown config keys: {sorted(unknown)}")
     cfg = {**DEFAULTS, **user}
+    for key, default in DEFAULTS.items():
+        if isinstance(default, float):  # YAML reads "1e-4" as text
+            cfg[key] = float(cfg[key])
     if not cfg["regions"] or not cfg["write_order"]:
         raise ValueError("Config needs both 'regions' and 'write_order'")
     missing = {r for r, _ in cfg["write_order"]} ^ set(cfg["regions"])
@@ -83,16 +86,20 @@ def plan_patch(median_shape, budget=128**3):
     return patch
 
 
-def auto_config(data_dir, out, base=None):
+def auto_config(data_dir, out, base=None, force=False):
     """Write a config for any dataset in Medical Segmentation Decathlon format."""
+    if Path(out).exists() and not force:
+        raise FileExistsError(f"{out} already exists. Choose another --out, or add --force to replace it.")
     data_dir = Path(data_dir)
     meta_file = data_dir / "dataset.json"
     if not meta_file.exists():
         raise FileNotFoundError(f"{meta_file} not found. 'auto' needs dataset.json, imagesTr and labelsTr.")
     meta = json.loads(meta_file.read_text())
+    if "training" not in meta:
+        raise ValueError("dataset.json needs a 'training' list (Medical Segmentation Decathlon format)")
     mods = meta.get("modality") or meta.get("channel_names")
     channels = [str(mods[k]) for k in sorted(mods, key=int)]
-    # Decathlon stores {"1": "liver"}; nnU-Net v2 stores {"liver": 1}.
+    # Decathlon stores {"1": "liver"}; some datasets store {"liver": 1}.
     labels = {}
     for k, v in meta["labels"].items():
         val, name = (int(k), v) if str(k).isdigit() else (v, k)
@@ -130,5 +137,5 @@ def auto_config(data_dir, out, base=None):
     )
     cfg.update(base or {})
     Path(out).parent.mkdir(parents=True, exist_ok=True)
-    Path(out).write_text(yaml.safe_dump(cfg, sort_keys=False))
+    Path(out).write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     return cfg

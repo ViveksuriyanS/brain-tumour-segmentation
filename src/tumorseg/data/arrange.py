@@ -1,12 +1,12 @@
 """Give other public datasets the BraTS file names the pipeline expects, using links where possible."""
 
 import re
-import shutil
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
+from .files import link_or_copy
 from .io import load_label
 
 # mask: file that marks a usable case, with the case number in its path | scans: BraTS name -> original name
@@ -27,14 +27,6 @@ LAYOUTS = {
         labels={0, 1, 2, 4},
     ),
 }
-
-
-def _link(src, target):
-    if not target.exists():
-        try:
-            target.symlink_to(src.resolve())
-        except OSError:
-            shutil.copyfile(src, target)
 
 
 def arrange(source, dest, kind):
@@ -60,7 +52,7 @@ def arrange(source, dest, kind):
             continue
         (dest / cid).mkdir(parents=True, exist_ok=True)
         for k, p in {**scans, "seg": mask}.items():
-            _link(p, dest / cid / f"{cid}-{k}{ext}")
+            link_or_copy(p, dest / cid / f"{cid}-{k}{ext}")
         done += 1
     if not done:
         raise FileNotFoundError(f"No {kind} cases found in {source}")

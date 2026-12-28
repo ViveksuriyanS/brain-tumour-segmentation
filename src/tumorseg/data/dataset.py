@@ -6,18 +6,21 @@ import numpy as np
 import torch
 from torch.utils.data import Dataset
 
+from .preprocessing import pad_value
+
 
 class Patches(Dataset):
     """Random patches; a fixed share is centred on a tumour voxel, because tumour is rare."""
 
-    def __init__(self, work, ids, cfg, length):
-        self.dir, self.ids, self.cfg, self.length = Path(work) / "cache", ids, cfg, length
+    def __init__(self, cache, ids, cfg, length, start=0):
+        self.dir, self.ids, self.cfg, self.length = Path(cache), ids, cfg, length
+        self.start = start  # samples already used before a resume
 
     def __len__(self):
         return self.length
 
     def __getitem__(self, i):
-        rng = np.random.default_rng()  # fresh entropy in every worker
+        rng = np.random.default_rng((self.cfg["seed"], self.start + i))  # the same run gives the same patches
         cid = self.ids[rng.integers(len(self.ids))]
         x = np.load(self.dir / f"{cid}_x.npy", mmap_mode="r")
         y = np.load(self.dir / f"{cid}_y.npy", mmap_mode="r")
@@ -39,6 +42,5 @@ class Patches(Dataset):
         gap = patch - np.array(xp.shape[1:])
         if gap.any():
             pad = [(0, 0)] + [(g // 2, g - g // 2) for g in gap]
-            fill = xp.min() if self.cfg["normalise"] == "ct" else 0
-            xp, yp = np.pad(xp, pad, constant_values=fill), np.pad(yp, pad)
+            xp, yp = np.pad(xp, pad, constant_values=pad_value(xp, self.cfg)), np.pad(yp, pad)
         return torch.from_numpy(xp), torch.from_numpy(yp)

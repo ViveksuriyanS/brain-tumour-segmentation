@@ -27,10 +27,10 @@ Scored once on 25 held-out patients that were not used for training or for choos
 
 | | WT | TC | ET |
 |---|---|---|---|
-| Dice | 0.918 | 0.914 | 0.872 |
-| 95% confidence interval | 0.887–0.944 | 0.851–0.963 | 0.812–0.920 |
+| Dice | 0.920 | 0.915 | 0.873 |
+| 95% confidence interval | 0.891–0.945 | 0.851–0.963 | 0.812–0.921 |
 | Worst patient, Dice | 0.693 | 0.381 | 0.342 |
-| HD95 (mm) | 7.8 | 4.1 | 3.8 |
+| HD95 (mm) | 6.8 | 4.1 | 3.8 |
 
 The test set is small and comes from the same collection as the training data, so expect different scores elsewhere.
 
@@ -39,13 +39,13 @@ No retraining. Mean Dice:
 
 | | WT | TC | ET |
 |---|---|---|---|
-| BraTS-Africa, glioma (95) | 0.886 | 0.745 | 0.735 |
-| BraTS-Africa, other brain tumours (51) | 0.815 | 0.765 | 0.789 |
-| UTSW-Glioma (241) | 0.911 | 0.670 | 0.726 |
-| UTSW-Glioma, only patients who have the region | 0.911 | 0.716 | 0.850 |
-| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.684 | 0.526 | 0.633 |
+| BraTS-Africa, glioma (95) | 0.898 | 0.761 | 0.744 |
+| BraTS-Africa, other brain tumours (51) | 0.819 | 0.768 | 0.792 |
+| UTSW-Glioma (241) | 0.910 | 0.672 | 0.728 |
+| UTSW-Glioma, only patients who have the region | 0.910 | 0.723 | 0.859 |
+| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.681 | 0.526 | 0.633 |
 
-On the African scans the model tends to miss enhancing tumour rather than invent it. On UTSW-Glioma it often adds a tiny false
+On the African scans the model tends to miss enhancing tumour rather than invent it. On UTSW-Glioma it often adds a small false
 mark where there is none.
 
 ### Adapted versions
@@ -53,8 +53,8 @@ Mean Dice on patients the adapted model never saw:
 
 | | WT | TC | ET | Surgical cavity |
 |---|---|---|---|---|
-| BraTS-Africa, glioma (95) | 0.910 | 0.845 | 0.841 | – |
-| BraTS-Africa, other brain tumours (51) | 0.868 | 0.853 | 0.853 | – |
-| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.831 | 0.720 | 0.730 | 0.652 |
+| BraTS-Africa, glioma (95) | 0.924 | 0.857 | 0.853 | – |
+| BraTS-Africa, other brain tumours (51) | 0.866 | 0.851 | 0.852 | – |
+| MU-Glioma-Post, after treatment (62 scans, 20 patients) | 0.833 | 0.720 | 0.730 | 0.636 |
 
 Details are in [results.md](results.md).

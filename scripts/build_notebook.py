@@ -72,7 +72,7 @@ if DEMO:
 else:
     cfg = load_config(code_dir / "configs/brats2021.yaml")
     cfg["iterations"] = ITERATIONS
-    data = download_brats(TEMP / "brats", limit=LIMIT)  # uses kagglehub
+    data = download_brats(TEMP / f"brats_n{LIMIT or 'all'}", limit=LIMIT)  # uses kagglehub
 tag = "demo" if DEMO else f"n{LIMIT or 'all'}"
 work, run = TEMP / f"work_{tag}", SAVE / f"run_{tag}"
 splits = prepare(data, work, cfg)
@@ -91,7 +91,7 @@ md("## Train")
 code("""
 from tumorseg.engine.trainer import train
 
-train(work, cfg, run, max_hours=MAX_HOURS)
+finished = train(work, cfg, run, max_hours=MAX_HOURS)
 """)
 code("""
 import matplotlib.pyplot as plt
@@ -114,6 +114,7 @@ from IPython.display import Image, display
 
 from tumorseg.engine.evaluator import evaluate
 
+assert finished, "Training stopped early. Resume it first, so the test set is only scored once."
 summary = evaluate(work, run / "best.pt", run / "test")
 for p in sorted((run / "test").glob("*.png")):
     display(Image(str(p)))
@@ -132,10 +133,14 @@ print(case["id"], predict_to_file(run / "best.pt", case["images"], SAVE / "examp
 
 for i, cell in enumerate(CELLS):
     cell["id"] = f"cell-{i}"
+    cell["source"] = cell["source"].splitlines(keepends=True)
 meta = dict(
     kernelspec=dict(name="python3", display_name="Python 3", language="python"),
     language_info=dict(name="python"),
 )
 out = Path(__file__).resolve().parents[1] / "notebooks/brats_kaggle.ipynb"
-out.write_text(json.dumps(dict(cells=CELLS, metadata=meta, nbformat=4, nbformat_minor=5), indent=1) + "\n")
+out.write_text(
+    json.dumps(dict(cells=CELLS, metadata=meta, nbformat=4, nbformat_minor=5), indent=1, sort_keys=True)
+    + "\n"
+)
 print("Wrote", out)

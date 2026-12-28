@@ -41,10 +41,14 @@ def region_metrics(p, t, spacing):
     )
 
 
-def bootstrap_ci(values, n=2000, seed=0):
+def bootstrap_ci(values, patients=None, n=2000, seed=0):
+    """95% range of the mean. Resamples patients, not scans, because one person's scans are alike."""
     v = np.asarray(values, float)
-    v = v[~np.isnan(v)]
+    who = np.arange(len(v)) if patients is None else np.unique(np.asarray(patients), return_inverse=True)[1]
+    v, who = v[~np.isnan(v)], who[~np.isnan(v)]
     if len(v) == 0:
         return np.nan, np.nan
-    means = np.random.default_rng(seed).choice(v, (n, len(v))).mean(1)
-    return tuple(np.percentile(means, [2.5, 97.5]))
+    who = np.unique(who, return_inverse=True)[1]
+    total, count = np.bincount(who, v), np.bincount(who)
+    pick = np.random.default_rng(seed).integers(len(count), size=(n, len(count)))
+    return tuple(np.percentile(total[pick].sum(1) / count[pick].sum(1), [2.5, 97.5]))

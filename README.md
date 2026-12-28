@@ -20,7 +20,8 @@ pipeline works, not how well it does on patients.*
 - **3D residual U-Net** in plain PyTorch, with deep supervision and mixed precision.
 - **Reusable:** `tumorseg auto` reads a new dataset and writes its config (voxel size, patch size, network depth).
 - **Honest evaluation:** patient-level splits, an untouched test set, confidence intervals and worst-case scores.
-- **Tested:** checks cover orientation, resampling, patient leakage, resuming and full runs on synthetic scans.
+- **Tested:** automatic checks cover orientation, padding, patient leakage, resuming, the web app and full runs on
+  synthetic scans, on Linux, Windows and macOS. Mixing training patients into a test is refused.
 
 ## How it works
 
@@ -43,7 +44,7 @@ Dice measures overlap with the expert outline (0 = none, 1 = perfect).
 
 | Model | Data | WT | TC | ET |
 |---|---|---|---|---|
-| This repository | 25 held-out patients, from a 250-patient subset | **0.918** | **0.914** | **0.872** |
+| This repository | 25 held-out patients, from a 250-patient subset | **0.920** | **0.915** | **0.873** |
 | [BraTS 2021 winner](https://arxiv.org/abs/2112.04653) | BraTS 2021, challenge test set | 0.932 | 0.888 | 0.884 |
 
 **These rows are not a like-for-like comparison.** The winner was scored on the official hidden test set, while this
@@ -51,14 +52,15 @@ model was scored on 25 patients from the public training data. Small differences
 
 | This repository, in detail | WT | TC | ET |
 |---|---|---|---|
-| Dice (95% confidence interval) | 0.918 (0.887–0.944) | 0.914 (0.851–0.963) | 0.872 (0.812–0.920) |
+| Dice (95% confidence interval) | 0.920 (0.891–0.945) | 0.915 (0.851–0.963) | 0.873 (0.812–0.921) |
 | Worst patient, Dice | 0.693 | 0.381 | 0.342 |
-| HD95, mm (lower is better) | 7.8 | 4.1 | 3.8 |
-| Sensitivity | 0.916 | 0.922 | 0.896 |
-| Precision | 0.927 | 0.922 | 0.866 |
+| HD95, mm (lower is better) | 6.8 | 4.1 | 3.8 |
+| Sensitivity | 0.915 | 0.921 | 0.896 |
+| Precision | 0.933 | 0.923 | 0.867 |
 
 Averages are good, but some patients are segmented poorly, as the worst-case row shows. The model was trained on 200
-patients for 25,000 steps, with 25 more used to choose the best checkpoint. The run took 6 h 26 min on a Kaggle T4 GPU.
+patients for 25,000 steps. Another 25 were set aside for validation, and 16 of them were used to choose the best
+checkpoint. The run took 6 h 26 min on a Kaggle T4 GPU.
 
 ### Outside test: does it work in other hospitals?
 
@@ -66,11 +68,11 @@ The same model was tested, without retraining, on patients from Nigeria (BraTS-A
 
 | Test set (Dice) | WT | TC | ET |
 |---|---|---|---|
-| BraTS 2021, 25 patients | 0.918 | 0.914 | 0.872 |
-| BraTS-Africa, 95 glioma patients | 0.886 | 0.745 | 0.735 |
-| BraTS-Africa, 51 patients with other tumours | 0.815 | 0.765 | 0.789 |
-| UTSW-Glioma, 241 patients | 0.911 | 0.670 | 0.726 |
-| UTSW-Glioma, only patients who have the region | 0.911 | 0.716 | 0.850 |
+| BraTS 2021, 25 patients | 0.920 | 0.915 | 0.873 |
+| BraTS-Africa, 95 glioma patients | 0.898 | 0.761 | 0.744 |
+| BraTS-Africa, 51 patients with other tumours | 0.819 | 0.768 | 0.792 |
+| UTSW-Glioma, 241 patients | 0.910 | 0.672 | 0.728 |
+| UTSW-Glioma, only patients who have the region | 0.910 | 0.723 | 0.859 |
 
 The whole tumour holds up well in glioma, but the core and enhancing tumour drop. In UTSW-Glioma, 61 patients have no
 enhancing tumour, and marking even a speck there scores zero, so both averages are shown. Details:
@@ -80,12 +82,12 @@ enhancing tumour, and marking even a speck there scores zero, so both averages a
 
 | Mean Dice, before → after more training | WT | TC | ET | Surgical cavity |
 |---|---|---|---|---|
-| BraTS-Africa, 95 glioma patients | 0.886 → **0.910** | 0.745 → **0.845** | 0.735 → **0.841** | – |
-| BraTS-Africa, 51 patients with other tumours | 0.815 → **0.868** | 0.765 → **0.853** | 0.789 → **0.853** | – |
-| Glioma after treatment, 62 scans from 20 patients | 0.684 → **0.831** | 0.526 → **0.720** | 0.633 → **0.730** | new: **0.652** |
+| BraTS-Africa, 95 glioma patients | 0.898 → **0.924** | 0.761 → **0.857** | 0.744 → **0.853** | – |
+| BraTS-Africa, 51 patients with other tumours | 0.819 → **0.866** | 0.768 → **0.851** | 0.792 → **0.852** | – |
+| Glioma after treatment, 62 scans from 20 patients | 0.681 → **0.833** | 0.526 → **0.720** | 0.633 → **0.730** | new: **0.636** |
 
-Every patient was scored by a model that never trained on them. In Africa, patients with a badly missed region fell from 24
-to 11 of 146, while the average on BraTS 2021 hardly changed. The after-treatment test is small, so its scores are uncertain.
+Every patient was scored by a model that never trained on them. In Africa, patients with a badly missed region fell from 23
+to 10 of 146, while the average on BraTS 2021 hardly changed. The after-treatment test is small, so its scores are uncertain.
 
 To adapt a trained model to a small dataset, and score every patient with a model that never saw them:
 
@@ -158,9 +160,17 @@ Test a trained model on another dataset without retraining it, then build the ta
 
 ```bash
 tumorseg external --config configs/brats2023.yaml --data data/brats_africa --ckpt runs/brats/best.pt --out runs/africa
-tumorseg report --out docs/results.md \
+tumorseg report --out runs/results.md \
     --result "BraTS 2021=runs/brats/test/summary.csv" --result "BraTS-Africa=runs/africa/summary.csv"
 ```
+
+To compare two models on the same scans, with a confidence interval for the change:
+
+```bash
+tumorseg compare --before runs/africa/per_case.csv --after runs/africa_finetune/per_case.csv
+```
+
+Intervals resample patients, not scans. Add `--config` when a patient has several scans.
 
 Check that no patient appears in both the training data and the outside test, because later BraTS sets reuse earlier scans.
 
@@ -168,19 +178,20 @@ Check that no patient appears in both the training data and the outside test, be
 
 ```text
 brain-tumour-segmentation/
-├── .github/              CI workflow and issue template
+├── .github/              tests, automatic code review and templates
 ├── configs/              one YAML file per dataset
-├── docs/                 method, model card, guide to new datasets
+├── docs/                 method, results, failure analysis, model card, dataset guides
 ├── notebooks/            Kaggle training notebook
 ├── scripts/              notebook generator
 ├── src/tumorseg/
-│   ├── data/             download, splits, NIfTI I/O, preprocessing, augmentation, synthetic scans
+│   ├── data/             download, dataset layouts, splits, NIfTI I/O, preprocessing, augmentation, synthetic scans
 │   ├── models/           residual U-Net and losses
-│   ├── engine/           training, prediction, evaluation
+│   ├── engine/           training, prediction, evaluation, fine-tuning with cross-testing
 │   ├── app.py            Gradio web app
 │   ├── cli.py            command line
 │   ├── config.py         config loading and automatic planning
-│   ├── metrics.py        Dice, HD95, sensitivity, precision
+│   ├── metrics.py        Dice, HD95, sensitivity, precision, confidence intervals
+│   ├── report.py         results tables and model comparison
 │   └── visualisation.py  overlay pictures
 └── tests/
 ```
